@@ -1,4 +1,5 @@
 """Curva suministrada y supervisor causal. Unidades SI dentro de la inversión."""
+
 from math import sqrt
 
 
@@ -32,7 +33,7 @@ def observations(rows, cfg):
     since = None
     for row in rows:
         now = row["time"]
-        result = dict(row=row, status="SENAL_INVALIDA", reason="", physical=None, x=None)
+        result = {"row": row, "status": "SENAL_INVALIDA", "reason": "", "physical": None, "x": None}
         if run != row["run"]:
             previous = since = None
             run = row["run"]
@@ -45,17 +46,24 @@ def observations(rows, cfg):
         speed = row["speed"]
         head = head_m(row["suction"], row["discharge"], cfg)
         running = row["running"]
-        if previous is None or (running != previous[0] or abs(speed - previous[1]) > cfg["rpm_step"]
-                                or abs(head - previous[2]) > cfg["head_step_m"]):
+        if previous is None or (
+            running != previous[0]
+            or abs(speed - previous[1]) > cfg["rpm_step"]
+            or abs(head - previous[2]) > cfg["head_step_m"]
+        ):
             since = now
         previous = running, speed, head
         if not running:
             if speed > cfg["off_max_rpm"]:
-                result.update(status="TRANSITORIO", reason="marcha desactivada con eje en movimiento")
+                result.update(
+                    status="TRANSITORIO", reason="marcha desactivada con eje en movimiento"
+                )
             elif not cfg["isolated_when_off"]:
                 result.update(status="FUERA_DE_DOMINIO", reason="flujo pasivo posible")
             else:
-                result.update(status="BOMBA_DETENIDA", reason="eje detenido y circuito aislado", physical=0.0)
+                result.update(
+                    status="BOMBA_DETENIDA", reason="eje detenido y circuito aislado", physical=0.0
+                )
         else:
             q, reason = inverse(head, speed, cfg)
             if q is None:
@@ -63,6 +71,10 @@ def observations(rows, cfg):
             elif (now - since).total_seconds() < cfg["settling_s"]:
                 result.update(status="TRANSITORIO", reason="esperando estabilidad causal")
             else:
-                result.update(status="OK", reason="curva aplicable", physical=q * 3600,
-                              x=[speed, row["suction"], row["discharge"], head])
+                result.update(
+                    status="OK",
+                    reason="curva aplicable",
+                    physical=q * 3600,
+                    x=[speed, row["suction"], row["discharge"], head],
+                )
         yield result

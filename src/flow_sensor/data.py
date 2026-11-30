@@ -1,8 +1,9 @@
 """Lectura estricta de estructura y preservación de fallos por observación."""
+
 import csv
 import math
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .config import DEFAULTS, read_json
@@ -11,8 +12,20 @@ REQUIRED = {"timestamp", "pump_running", "speed_rpm", "suction_pressure", "disch
 OPTIONAL = {"reference_flow", "quality", "age_s", "run_id", "regime", "fault"}
 PRESSURE = {"Pa": 1, "kPa": 1000, "bar": 100000}
 FLOW = {"m3/s": 1, "m3/h": 1 / 3600}
-RESERVED = {"reference_flow", "true_flow", "true_flow_m3h", "regime", "fault", "run_id",
-            "resistance", "timestamp", "ft101_m3h"}
+DIAGNOSTICS = {
+    "true_flow",
+    "true_flow_m3h",
+    "regime",
+    "fault",
+    "run_id",
+    "resistance",
+    "speed_stage",
+    "sensor_bias_pa",
+    "sensor_drift_pa",
+    "shift",
+    "timestamp",
+}
+RESERVED = DIAGNOSTICS | {"reference_flow", "ft101_m3h", "reference"}
 
 
 def mapping(path=None):
@@ -29,10 +42,14 @@ def mapping(path=None):
         for key in (REQUIRED | {"age_s", "quality"}) - {"timestamp"}:
             if cols.get(key, "").casefold() in RESERVED:
                 raise ValueError(f"{key}: origen reservado para objetivo o diagnóstico")
+        if cols.get("reference_flow", "").casefold() in DIAGNOSTICS:
+            raise ValueError("reference_flow: se requiere un instrumento de referencia medido")
         for key in ("suction_pressure", "discharge_pressure"):
             if units[key] not in PRESSURE:
                 raise ValueError(f"{key}: unidad de presión desconocida")
-        if units["speed_rpm"] != "rpm" or ("reference_flow" in cols and units["reference_flow"] not in FLOW):
+        if units["speed_rpm"] != "rpm" or (
+            "reference_flow" in cols and units["reference_flow"] not in FLOW
+        ):
             raise ValueError("speed_rpm/reference_flow: unidad desconocida")
         if cfg["pressure_reference"] not in {"gauge", "absolute"}:
             raise ValueError("pressure_reference: use gauge o absolute para ambas tomas")
@@ -42,10 +59,10 @@ def mapping(path=None):
 
 
 def instant(raw):
-    dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    dt = datetime.fromisoformat(raw)
     if dt.tzinfo is None:
         raise ValueError("requiere zona horaria")
-    return dt.astimezone(timezone.utc)
+    return dt.astimezone(UTC)
 
 
 def number(raw):
@@ -91,50 +108,69 @@ def load_rows(path, cfg, process, labelled=False):
                 raise ValueError(f"{path}:{line}: timestamp: dos corridas comparten un instante")
             seen_runs.add(run)
             issues = []
-            def issue(key, reason):
-                issues.append(f"{key}: {reason}")
 
-            running = {"1": True, "0": False, "true": True, "false": False}.get(values["pump_running"].lower())
+            running = {"1": True, "0": False, "true": True, "false": False}.get(
+                values["pump_running"].lower()
+            )
             if running is None:
-                issue("pump_running", "se espera 0/1 o true/false")
+                issues.append("pump_running: se espera 0/1 o true/false")
             speed = number(values["speed_rpm"])
             if speed is None or speed < 0:
-                issue("speed_rpm", "ausente, no finita o negativa")
+                issues.append("speed_rpm: ausente, no finita o negativa")
             pressures = []
             for key in ("suction_pressure", "discharge_pressure"):
                 value = number(values[key])
                 pa = value * PRESSURE[units[key]] if value is not None else None
+                if pa is not None and not math.isfinite(pa):
+                    pa = None
                 pressures.append(pa)
                 low, high = process["pressure_pa"]
-                if pa is None or not low <= pa <= high or (cfg["pressure_reference"] == "absolute" and pa <= 0):
-                    issue(key, "ausente o fuera de escala")
+                if (
+                    pa is None
+                    or not low <= pa <= high
+                    or (cfg["pressure_reference"] == "absolute" and pa <= 0)
+                ):
+                    issues.append(f"{key}: ausente o fuera de escala")
             if "quality" in values and values["quality"].lower() not in {"1", "true", "good"}:
-                issue("quality", "calidad no buena")
+                issues.append("quality: calidad no buena")
             if "age_s" in values:
                 age = number(values["age_s"])
                 if age is None or not 0 <= age <= process["max_age_s"]:
-                    issue("age_s", "desconocida, negativa o caducada")
+                    issues.append("age_s: desconocida, negativa o caducada")
             cadence = "inicio"
             if dt is not None:
                 cadence = "regular"
                 if dt == 0:
                     cadence = "duplicado"
-                    issue("timestamp", "duplicado")
+                    issues.append("timestamp: duplicado")
                 elif dt > process["period_s"] * 1.5:
                     cadence = "hueco"
-                    issue("timestamp", "hueco de adquisición")
+                    issues.append("timestamp: hueco de adquisición")
                 elif abs(dt - process["period_s"]) > 0.1 * process["period_s"]:
                     cadence = "irregular"
-                    issue("timestamp", "frecuencia irregular")
+                    issues.append("timestamp: frecuencia irregular")
             ref = number(values.get("reference_flow"))
             ref = ref * FLOW[units["reference_flow"]] * 3600 if ref is not None else None
             if ref is not None and (ref < 0 or not math.isfinite(ref)):
                 ref = None
-            reference_issue = "reference_flow: ausente o inválido" if labelled and ref is None else ""
-            row = dict(time=time, run=run, running=running, speed=speed, suction=pressures[0],
-                       discharge=pressures[1], reference=ref, issues=issues, cadence=cadence,
-                       reference_issue=reference_issue, line=line, regime=values.get("regime") or "sin_etiqueta",
-                       fault=values.get("fault") or "sin_etiqueta")
+            reference_issue = (
+                "reference_flow: ausente o inválido" if labelled and ref is None else ""
+            )
+            row = {
+                "time": time,
+                "run": run,
+                "running": running,
+                "speed": speed,
+                "suction": pressures[0],
+                "discharge": pressures[1],
+                "reference": ref,
+                "issues": issues,
+                "cadence": cadence,
+                "reference_issue": reference_issue,
+                "line": line,
+                "regime": values.get("regime") or "sin_etiqueta",
+                "fault": values.get("fault") or "sin_etiqueta",
+            }
             rows.append(row)
             previous = row
     if not rows:
@@ -143,10 +179,18 @@ def load_rows(path, cfg, process, labelled=False):
 
 
 def quality_summary(rows, path):
-    findings = [{"archivo": str(path), "linea": r["line"], "causa": cause}
-                for r in rows for cause in [*r["issues"], r["reference_issue"]] if cause]
-    return {"rows": len(rows), "invalid_inputs": sum(bool(r["issues"]) for r in rows),
-            "cadence": dict(Counter(r["cadence"] for r in rows)), "findings": findings}
+    findings = [
+        {"archivo": str(path), "linea": r["line"], "causa": cause}
+        for r in rows
+        for cause in [*r["issues"], r["reference_issue"]]
+        if cause
+    ]
+    return {
+        "rows": len(rows),
+        "invalid_inputs": sum(bool(r["issues"]) for r in rows),
+        "cadence": dict(Counter(r["cadence"] for r in rows)),
+        "findings": findings,
+    }
 
 
 def write_csv(path, rows):
