@@ -1,0 +1,20 @@
+{
+  "seed": 3701,
+  "runs": 20,
+  "samples_per_run": 140,
+  "period_s": 5,
+  "start_utc": "2026-01-01T00:00:00+00:00",
+  "shift_fraction": 0.1,
+  "true_h0_m": 43.2,
+  "true_linear_s_m2": 76,
+  "true_k_s2_m5": 37000,
+  "system_static_m": 3.2,
+  "resistance_range": [
+    22000,
+    97000
+  ],
+  "rho_kg_m3": 998,
+  "speed_noise_rpm": 2,
+  "pressure_noise_pa": 650,
+  "flow_noise_m3h": 0.75
+}

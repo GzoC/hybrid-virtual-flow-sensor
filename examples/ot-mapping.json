@@ -1,0 +1,19 @@
+{
+  "columns": {
+    "timestamp": "hora",
+    "pump_running": "P101_marcha",
+    "speed_rpm": "VFD101_rpm_real",
+    "suction_pressure": "PT101_bar",
+    "discharge_pressure": "PT102_bar",
+    "reference_flow": "FT101_m3h",
+    "quality": "buena",
+    "age_s": "antiguedad_s"
+  },
+  "units": {
+    "suction_pressure": "bar",
+    "discharge_pressure": "bar",
+    "reference_flow": "m3/h",
+    "speed_rpm": "rpm"
+  },
+  "pressure_reference": "gauge"
+}

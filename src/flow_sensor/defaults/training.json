@@ -1,0 +1,13 @@
+{
+  "seed": 3701,
+  "train_fraction": 0.5,
+  "cal_fraction": 0.2,
+  "shift_fraction": 0,
+  "nominal_coverage": 0.9,
+  "min_calibration": 20,
+  "depth_candidates": [
+    2,
+    3
+  ],
+  "trees": 60
+}

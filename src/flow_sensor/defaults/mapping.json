@@ -1,0 +1,22 @@
+{
+  "columns": {
+    "timestamp": "timestamp",
+    "pump_running": "pump_running",
+    "speed_rpm": "speed_rpm",
+    "suction_pressure": "suction_pressure",
+    "discharge_pressure": "discharge_pressure",
+    "reference_flow": "reference_flow",
+    "quality": "quality",
+    "age_s": "age_s",
+    "run_id": "run_id",
+    "regime": "regime",
+    "fault": "fault"
+  },
+  "units": {
+    "suction_pressure": "kPa",
+    "discharge_pressure": "kPa",
+    "reference_flow": "m3/h",
+    "speed_rpm": "rpm"
+  },
+  "pressure_reference": "gauge"
+}

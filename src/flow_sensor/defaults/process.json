@@ -1,0 +1,26 @@
+{
+  "rho_kg_m3": 998,
+  "g_m_s2": 9.80665,
+  "n_ref_rpm": 1800,
+  "h0_m": 42,
+  "k_s2_m5": 42000,
+  "speed_rpm": [
+    900,
+    1950
+  ],
+  "flow_m3s": [
+    0.005,
+    0.035
+  ],
+  "pressure_pa": [
+    -50000,
+    800000
+  ],
+  "off_max_rpm": 25,
+  "isolated_when_off": true,
+  "period_s": 5,
+  "max_age_s": 8,
+  "settling_s": 15,
+  "rpm_step": 100,
+  "head_step_m": 3.5
+}
