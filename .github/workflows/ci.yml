@@ -19,4 +19,5 @@ jobs:
       - run: uv run --locked ruff format --check .
       - run: uv run --locked pytest -q
       - run: uv run --locked flow demo --seed 3701 --out runs/ci
+      - run: uv run --locked python scripts/compare_evidence.py runs/ci/evaluation
       - run: uv run --locked flow predict --csv examples/ot-predict.csv --mapping examples/ot-mapping.json --model runs/ci/model.joblib --out runs/ci/ot.csv

@@ -21,13 +21,18 @@ Prueba sintética de 560 observaciones posteriores al ajuste y a la calibración
 
 | Enfoque | Emitidas | MAE | RMSE | Sesgo | Cobertura | Ancho |
 |---|---:|---:|---:|---:|---:|---:|
-| Física | 454/560 (81,1 %) | 2,72 | 3,03 | −2,72 | 96,9 % | 8,39 |
-| ML directo | 427/560 (76,3 %) | 3,07 | 3,86 | −0,77 | 94,8 % | 12,75 |
-| Híbrido | 427/560 (76,3 %) | 0,59 | 0,78 | +0,01 | 91,3 % | 2,79 |
+| Física | 451/560 (80,5 %) | 2,72 | 3,03 | −2,72 | 96,9 % | 8,45 |
+| ML directo | 424/560 (75,7 %) | 3,03 | 3,84 | −0,80 | 94,3 % | 12,35 |
+| Híbrido | 424/560 (75,7 %) | 0,59 | 0,78 | +0,01 | 91,5 % | 2,83 |
+| **Salida operativa** | **451/560 (80,5 %)** | **0,74** | **1,09** | **−0,18** | **92,0 %** | **3,23** |
 
-En las **427 filas comunes**, los MAE fueron **2,69 / 3,07 / 0,59** en el mismo orden. En las **150 filas comunes del cambio de régimen**, fueron **0,67 / 2,81 / 2,29**. La curva física pasó a ser la mejor y el intervalo híbrido cubrió el 29,3 % frente al 90 % nominal. El [análisis](docs/EVALUACION.md) explica las abstenciones y los denominadores.
+La salida operativa es el valor que recibe el usuario. En prueba final hubo 356 emisiones del híbrido en marcha, 27 respaldos físicos y 68 ceros por parada aislada. En las 424 filas comunes, el MAE fue 2,70 para la física, 3,03 para ML directo y 0,59 para el híbrido.
+
+En el cambio de régimen, la salida operativa emitió 225 de 280 veces, con MAE de 1,77 m³/h y cobertura del 53,3 %. En las 149 filas comunes la física obtuvo el menor MAE (0,65 m³/h). La cobertura híbrida cayó al 29,5 % frente al 90 % nominal. [Análisis antes y después de la auditoría](docs/EVALUACION.md)
 
 ## Comandos independientes
+
+La evaluación histórica exige los bytes del CSV original completo y el mapeo del ajuste. Para datos posteriores al último bloque reservado, usar `--future`. Al migrar un modelo del supervisor anterior, repetir `train` o `demo` para que ajuste y calibración usen la nueva regla de estabilidad. Los comandos comprueban las rutas de entrada y salida antes de escribir.
 
 La demo guarda las configuraciones efectivas y el artefacto entrenado. Estos comandos reproducen cada etapa con la misma configuración.
 
@@ -62,5 +67,7 @@ uv run --locked ruff check .
 uv run --locked ruff format --check .
 uv run --locked pytest -q
 ```
+
+En el entorno Windows bloqueado, las etapas independientes reprodujeron los tres archivos de la demo byte por byte. Para comparar plataformas, ejecutar `uv run --locked python scripts/compare_evidence.py runs/demo/evaluation`. Se exigen corridas, estados y conteos idénticos. Los valores de punto flotante se comparan con tolerancia absoluta de 1e−8 o relativa de 1e−9.
 
 El [guion de cinco minutos](docs/DEMO.md) recorre una estimación, un dato caducado y la pérdida de cobertura. El [registro de verificación](docs/VERIFICACION.md) distingue pruebas numéricas, navegador y CI. El alcance actual es monitoreo en un banco ficticio. Para pasar a planta hacen falta un piloto en paralelo con instrumento calibrado y los datos indicados en [límites y piloto](docs/PILOTO.md).

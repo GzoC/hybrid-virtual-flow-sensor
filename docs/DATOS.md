@@ -18,7 +18,7 @@ Si la fuente carece de calidad o edad, eliminar ese campo **del mapeo** y regist
 
 ### Tiempo y calidad
 
-La demo usa un período de 5 s. Una desviación mayor al 10 % invalida esa muestra. Un paso mayor a 1,5 períodos se marca como hueco. No se rellenan filas ni se corrige a posteriori el primer paquete duplicado. Si se pierde una adquisición completa, el porcentaje de emisión se calcula sobre filas recibidas y la irregularidad queda en el próximo registro. Para medir disponibilidad de calendario hay que contabilizar además los instantes sin registro.
+La primera muestra de cada corrida inicia su propia cadencia. La demo usa un período de 5 s. Una desviación mayor al 10 % invalida esa muestra. Un paso mayor a 1,5 períodos se marca como hueco. No se rellenan filas ni se corrige a posteriori el primer paquete duplicado. Si se pierde una adquisición completa, el porcentaje de emisión se calcula sobre filas recibidas y la irregularidad queda en el próximo registro. Para medir disponibilidad de calendario hay que contabilizar además los instantes sin registro.
 
 En planta sincronizar reloj del historiador, VFD y caudalímetro. Conservar tiempo del sensor y de recepción. A cada instante de decisión asociar únicamente los últimos valores **ya recibidos** y calcular `age_s` como la mayor diferencia entre decisión y adquisición. Identificar retraso de transporte, filtrado y ubicación del medidor con cambios conocidos registrados durante entrenamiento. La demo usa un medidor alineado, sin corrección aprendida. El paquete atrasado reutiliza la descarga de tres muestras atrás y declara 15 s de antigüedad. Un desplazamiento de etiqueta para otro medidor debe justificarse y fijarse en entrenamiento antes de congelar los cortes. Nunca adelantar una presión futura.
 
@@ -40,7 +40,8 @@ La velocidad tiene ruido típico de 2 rpm. Cada transmisor de presión tiene rui
 | physical, direct, hybrid | Caudal de cada enfoque en m³/h. Una celda vacía indica abstención. |
 | physical_low/high, direct_low/high, hybrid_low/high | Dos columnas por enfoque, con los límites de su propia calibración |
 | selected_model, estimate, interval_status | Fuente operativa, estimación y disponibilidad de su banda. Para leer sus límites usar el prefijo de selected_model. |
+| estimate_source, estimate_low, estimate_high | Procedencia operativa (hybrid, physical o stopped) y banda de la salida seleccionada. Las tres celdas quedan vacías en una abstención. |
 | status, reason, unit, model_id | Estado, motivo concreto, unidad e identificador del modelo y configuración |
 | period | Sólo en evaluación, identifica test, shift o future |
 
-`metrics.json` contiene procedencia declarada, hash SHA-256 de la entrada, metadatos del modelo y métricas por período. `validate-data` devuelve código 2 ante un error estructural con archivo, campo y causa. Una serie legible con incidencias devuelve código 0 y un inventario de hallazgos por línea. El [CSV inválido](../examples/invalid.csv) contiene una marca temporal sin zona.
+`metrics.json` contiene procedencia declarada, modo de evaluación, mapeo efectivo, hash SHA-256 de la entrada, metadatos del modelo y métricas por período. `validate-data` devuelve código 2 ante un error estructural con archivo, campo y causa. Una serie legible con incidencias devuelve código 0 y un inventario de hallazgos por línea. El [CSV inválido](../examples/invalid.csv) contiene una marca temporal sin zona.
