@@ -13,6 +13,8 @@ Se partió de `5f07f9b` con Python 3.14.5, uv 0.11.19 y el entorno Windows bloqu
 
 ## Ejecución
 
+Las **60 pruebas** pasaron en Windows local. La ejecución de GitHub Actions del commit `2a93988` aprobó en Windows y Ubuntu la instalación bloqueada, Ruff, formato, suite, demo, inferencia OT y equivalencia de las 840 filas evaluadas con la referencia Windows. [Resultados de ambos sistemas](https://github.com/GzoC/hybrid-virtual-flow-sensor/actions/runs/46419599203)
+
 Se ejecutaron `uv sync --locked`, Ruff, formato, pytest y `flow demo --seed 3701`. La cadena independiente usó `simulate`, `validate-data`, `train`, `evaluate` y `predict`. También se ejecutó `evaluate --future` con el mapeo OT. El CSV de seis filas sin caudalímetro emitió 67,50 m³/h a las 13:00:15 UTC y se abstuvo en la muestra caducada siguiente. La demo mantuvo veinte corridas y 2.800 observaciones.
 
 El ensayo del navegador usó Edge/Chromium 158.0.4370.45 en Windows, con un perfil temporal. Cambió períodos y corridas, leyó el valor y la procedencia de cuatro muestras, accionó ambos enlaces de descarga y comparó sus archivos byte por byte. Para repetirlo con Playwright como herramienta opcional, ejecutar lo siguiente y sustituir la ruta del navegador si corresponde.
