@@ -72,7 +72,7 @@ def train(rows, process, cfg, pressure_reference):
     limits = np.array([o["x"] for o in usable])
     bounds = np.array([limits.min(axis=0), limits.max(axis=0)]).tolist()
     meta = {
-        "schema": 1,
+        "schema": 2,
         "curve_source": "supplied",
         "pressure_reference": pressure_reference,
         "process": process,
@@ -149,6 +149,10 @@ def train(rows, process, cfg, pressure_reference):
 
 def predict(rows, artifact):
     meta = artifact["meta"]
+    if meta.get("schema") != 2:
+        raise ValueError(
+            "Supervisor anterior: vuelva a ejecutar flow train con el CSV original o flow demo"
+        )
     process = meta["process"]
     prepared = list(observations(rows, process))
     low, high = np.asarray(meta["bounds"])
@@ -221,6 +225,9 @@ def predict(rows, artifact):
             if chosen and result[chosen + "_low"] is not None
             else "intervalo no disponible"
         )
+        result["estimate_low"] = result[chosen + "_low"] if chosen else None
+        result["estimate_high"] = result[chosen + "_high"] if chosen else None
+        result["estimate_source"] = "stopped" if status == "BOMBA_DETENIDA" else chosen
         out.append(result)
     return out
 

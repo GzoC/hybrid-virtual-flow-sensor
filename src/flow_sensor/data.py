@@ -1,6 +1,7 @@
 """Lectura estricta de estructura y preservación de fallos por observación."""
 
 import csv
+import io
 import math
 from collections import Counter
 from datetime import UTC, datetime
@@ -73,13 +74,17 @@ def number(raw):
         return None
 
 
-def load_rows(path, cfg, process, labelled=False):
+def load_rows(path, cfg, process, labelled=False, *, content=None):
     cols, units = cfg["columns"], cfg["units"]
     path = Path(path)
     rows = []
     seen_runs = set()
     previous = None
-    with path.open(encoding="utf-8-sig", newline="") as stream:
+    with (
+        path.open(encoding="utf-8-sig", newline="")
+        if content is None
+        else io.TextIOWrapper(io.BytesIO(content), encoding="utf-8-sig", newline="")
+    ) as stream:
         table = csv.DictReader(stream)
         header = table.fieldnames or []
         if len(set(header)) != len(header):
@@ -138,7 +143,7 @@ def load_rows(path, cfg, process, labelled=False):
                 if age is None or not 0 <= age <= process["max_age_s"]:
                     issues.append("age_s: desconocida, negativa o caducada")
             cadence = "inicio"
-            if dt is not None:
+            if previous and run == previous["run"]:
                 cadence = "regular"
                 if dt == 0:
                     cadence = "duplicado"

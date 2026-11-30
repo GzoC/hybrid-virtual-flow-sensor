@@ -17,16 +17,12 @@ from .model import predict, train
 from .simulation import simulate
 
 
-def file_hash(path):
-    with Path(path).open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
 def train_files(csv, map_path, process, settings, out):
     map_cfg = mapping(map_path)
-    rows = load_rows(csv, map_cfg, process, True)
+    content = Path(csv).read_bytes()
+    rows = load_rows(csv, map_cfg, process, True, content=content)
     artifact = train(rows, process, settings, map_cfg["pressure_reference"])
-    artifact["meta"]["input_sha256"] = file_hash(csv)
+    artifact["meta"]["input_sha256"] = hashlib.sha256(content).hexdigest()
     artifact["meta"]["mapping"] = map_cfg
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -49,11 +45,32 @@ def infer_files(csv, map_path, artifact, labelled):
 
 
 def evaluate_files(csv, map_path, artifact, out, origin, future=False):
-    rows = infer_files(csv, map_path, artifact, True)
+    meta = artifact["meta"]
+    cfg = mapping(map_path)
+    content = Path(csv).read_bytes()
+    sha = hashlib.sha256(content).hexdigest()
+    if not future:
+        if not meta.get("input_sha256") or not meta.get("mapping"):
+            raise ValueError(
+                "Falta la identidad histórica: ejecute flow train con el CSV y mapeo originales"
+            )
+        if sha != meta["input_sha256"]:
+            raise ValueError(
+                "SHA-256 distinto: la reproducción histórica requiere el CSV original completo"
+            )
+        if cfg != meta["mapping"]:
+            raise ValueError(
+                "El mapeo histórico debe coincidir con el mapeo registrado en el ajuste"
+            )
+    if cfg["pressure_reference"] != meta["pressure_reference"]:
+        raise ValueError("pressure_reference: debe coincidir con la referencia usada en el ajuste")
+    rows = load_rows(csv, cfg, meta["process"], True, content=content)
     predictions, periods = evaluate(rows, artifact, future)
     report = {
         "origin": origin,
-        "input_sha256": file_hash(csv),
+        "input_sha256": sha,
+        "evaluation_mode": "future" if future else "historical_replay",
+        "mapping": cfg,
         "unit": "m3/h",
         "model": artifact["meta"],
         "periods": periods,
@@ -100,9 +117,60 @@ def parser():
     return p
 
 
+def check_destinations(args):
+    """Validate every planned destination before opening the first output."""
+    if args.command == "validate-data":
+        return
+    out = Path(args.out)
+    inputs = {
+        key: Path(value)
+        for key, value in vars(args).items()
+        if key in {"csv", "mapping", "model", "process", "training", "simulation", "config"}
+        and value
+    }
+    if args.command in {"train", "demo"}:
+        inputs.setdefault("process", DEFAULTS / "process.json")
+        inputs.setdefault("training", DEFAULTS / "training.json")
+    if args.command in {"simulate", "demo"}:
+        inputs.setdefault("simulation", DEFAULTS / "simulation.json")
+    if args.command in {"evaluate", "demo"}:
+        inputs["plantilla HTML"] = Path(__file__).with_name("report.html")
+    if args.command == "demo":
+        inputs["mapping"] = DEFAULTS / "mapping.json"
+    outputs = {}
+    if args.command in {"simulate", "predict"}:
+        outputs["CSV de salida"] = out
+    if args.command in {"train", "demo"}:
+        model = out if args.command == "train" else out / "model.joblib"
+        outputs.update(modelo=model, metadatos=model.with_suffix(".metadata.json"))
+    if args.command == "demo":
+        for name in ("simulation.csv", "training.json", "simulation-config.json", "process.json"):
+            outputs[name] = out / name
+    if args.command in {"demo", "evaluate"}:
+        folder = out / "evaluation" if args.command == "demo" else out
+        outputs.update(
+            {name: folder / name for name in ("predictions.csv", "metrics.json", "report.html")}
+        )
+    protected = [(f"entrada {role}", path.resolve()) for role, path in inputs.items()]
+    for role, path in outputs.items():
+        dest = path.resolve()
+        for other, source in protected:
+            if (
+                dest == source
+                or source in dest.parents
+                or dest in source.parents
+                or (dest.exists() and source.exists() and dest.samefile(source))
+            ):
+                raise ValueError(f"Colisión: salida {role} ({path}) y {other} ({source})")
+        if dest.is_dir():
+            raise ValueError(f"Salida {role} ({path}): se esperaba un archivo")
+        protected.append((f"salida {role}", dest))
+
+
 def main(argv=None):
     args = parser().parse_args(argv)
     try:
+        check_destinations(args)
         if args.command == "simulate":
             simulate(args.out, args.config, args.seed)
             result = {"csv": args.out}

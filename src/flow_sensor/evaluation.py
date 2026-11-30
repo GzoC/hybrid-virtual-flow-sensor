@@ -1,4 +1,5 @@
 from collections import Counter
+from datetime import datetime
 
 import numpy as np
 
@@ -10,11 +11,14 @@ def metrics(rows, name):
     paired = [r for r in emitted if r["reference"] is not None]
     errors = np.array([r[name] - r["reference"] for r in paired])
     bands = [r for r in paired if r[name + "_low"] is not None]
+    available = [r for r in emitted if r[name + "_low"] is not None]
     n = len(rows)
     return {
         "n": n,
         "emitted": len(emitted),
         "paired": len(paired),
+        "abstained": n - len(emitted),
+        "interval_rows": len(available),
         "emitted_pct": 100 * len(emitted) / n if n else None,
         "abstention_pct": 100 * (n - len(emitted)) / n if n else None,
         "mae": float(np.mean(abs(errors))) if paired else None,
@@ -26,8 +30,8 @@ def metrics(rows, name):
         / len(bands)
         if bands
         else None,
-        "width_m3h": float(np.mean([r[name + "_high"] - r[name + "_low"] for r in bands]))
-        if bands
+        "width_m3h": float(np.mean([r[name + "_high"] - r[name + "_low"] for r in available]))
+        if available
         else None,
     }
 
@@ -67,6 +71,13 @@ def summarize(rows):
         groups[key] = {tag: compare(items) for tag, items in grouped.items()}
     return {
         "all": compare(rows),
+        "operational": {
+            **metrics(rows, "estimate"),
+            "sources": {
+                key: sum(r["estimate_source"] == key for r in rows)
+                for key in ("hybrid", "physical", "stopped")
+            },
+        },
         "common": compare(common),
         "groups": groups,
         "states": dict(Counter(r["status"] for r in rows)),
@@ -77,7 +88,9 @@ def summarize(rows):
 def evaluate(rows, artifact, future=False):
     blocks = artifact["meta"]["blocks"]
     if future:
-        if rows[0]["time"].isoformat() <= max(v["end"] for v in blocks.values()):
+        if min(r["time"] for r in rows) <= max(
+            datetime.fromisoformat(v["end"]) for v in blocks.values()
+        ):
             raise ValueError(
                 "timestamp: la evaluación futura debe comenzar después de todos los bloques registrados"
             )
@@ -92,6 +105,13 @@ def evaluate(rows, artifact, future=False):
                 ]
                 if selected:
                     selections[name] = selected
+                if (
+                    len(selected) != limits["rows"]
+                    or list(dict.fromkeys(r["run"] for r in selected)) != limits["runs"]
+                ):
+                    raise ValueError(
+                        f"{name}: filas o corridas distintas del bloque reservado completo"
+                    )
     if not selections:
         raise ValueError(
             "timestamp: sin observaciones en los bloques de prueba; use --future para datos posteriores"

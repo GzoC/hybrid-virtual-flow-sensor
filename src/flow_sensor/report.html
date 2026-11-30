@@ -288,6 +288,15 @@
       </aside>
     </div>
     <section class="card">
+      <h2>Salida operativa</h2>
+      <p id="operational-counts"></p>
+      <div class="scroll"><table>
+        <thead><tr><th>Período</th><th>MAE</th><th>RMSE</th><th>Sesgo</th><th>Cobertura</th><th>Ancho medio</th></tr></thead>
+        <tbody id="operational-errors"></tbody>
+      </table></div>
+      <p class="view-note muted" id="operational-sources"></p>
+    </section>
+    <section class="card">
       <div class="bar">
         <h2>Comparación de modelos</h2>
         <div class="controls">
@@ -503,6 +512,11 @@
           ]);
     }
     function periodChanged() {
+      const op = report.periods[$("period").value].operational;
+      $("operational-counts").textContent = `${op.emitted} emisiones de ${op.n} filas · ${op.abstained} abstenciones · ${op.paired} pares con referencia · ${op.interval_rows} con intervalo · ${op.interval_n} intervalos evaluables`;
+      $("operational-errors").replaceChildren();
+      tableRow($("operational-errors"), [periods[$("period").value], fmt(op.mae), fmt(op.rmse), fmt(op.bias), fmt(op.coverage_pct,1)+" %", fmt(op.width_m3h)]);
+      $("operational-sources").textContent = `Híbrido: ${op.sources.hybrid} · Respaldo físico: ${op.sources.physical} · Regla de bomba detenida: ${op.sources.stopped}. Errores y ancho en m³/h.`;
       const k = $("period").value,
         rows = data.rows.filter((r) => r.period === k);
       $("run").replaceChildren();
@@ -647,6 +661,7 @@
       $("cursor").setAttribute("x2", positions[i]);
       $("sample").textContent =
         r.timestamp +
+        " · Salida operativa: " + fmt(r.estimate) + " m³/h (" + ({hybrid:"híbrido",physical:"respaldo físico",stopped:"regla de bomba detenida"}[r.estimate_source] || "abstención") + ")" +
         " · " +
         r.status +
         " · " +

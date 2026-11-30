@@ -1,5 +1,7 @@
 """Curva suministrada y supervisor causal. Unidades SI dentro de la inversión."""
 
+from collections import deque
+from datetime import timedelta
 from math import sqrt
 
 
@@ -28,32 +30,26 @@ def inverse(head, rpm, cfg):
 
 
 def observations(rows, cfg):
-    previous = None
+    window = deque()
+    settling = timedelta(seconds=cfg["settling_s"])
     run = None
-    since = None
     for row in rows:
         now = row["time"]
         result = {"row": row, "status": "SENAL_INVALIDA", "reason": "", "physical": None, "x": None}
         if run != row["run"]:
-            previous = since = None
+            window.clear()
             run = row["run"]
         if row["issues"]:
             result["reason"] = " | ".join(row["issues"])
             if row["cadence"] != "duplicado":
-                previous = since = None
+                window.clear()
             yield result
             continue
         speed = row["speed"]
         head = head_m(row["suction"], row["discharge"], cfg)
         running = row["running"]
-        if previous is None or (
-            running != previous[0]
-            or abs(speed - previous[1]) > cfg["rpm_step"]
-            or abs(head - previous[2]) > cfg["head_step_m"]
-        ):
-            since = now
-        previous = running, speed, head
         if not running:
+            window.clear()
             if speed > cfg["off_max_rpm"]:
                 result.update(
                     status="TRANSITORIO", reason="marcha desactivada con eje en movimiento"
@@ -65,11 +61,23 @@ def observations(rows, cfg):
                     status="BOMBA_DETENIDA", reason="eje detenido y circuito aislado", physical=0.0
                 )
         else:
+            window.append((now, speed, head))
+            # Keep one sample at or just before the left edge for irregular cadence.
+            while len(window) > 1 and window[1][0] <= now - settling:
+                window.popleft()
             q, reason = inverse(head, speed, cfg)
             if q is None:
                 result.update(status="FUERA_DE_DOMINIO", reason=reason)
-            elif (now - since).total_seconds() < cfg["settling_s"]:
-                result.update(status="TRANSITORIO", reason="esperando estabilidad causal")
+            elif now - window[0][0] < settling:
+                result.update(status="TRANSITORIO", reason="ventana de estabilidad incompleta")
+            elif (
+                max(rpm for _, rpm, _ in window) - min(rpm for _, rpm, _ in window)
+                > cfg["rpm_step"]
+                or max(h for _, _, h in window) - min(h for _, _, h in window) > cfg["head_step_m"]
+            ):
+                result.update(
+                    status="TRANSITORIO", reason="variación excesiva dentro de la ventana"
+                )
             else:
                 result.update(
                     status="OK",
